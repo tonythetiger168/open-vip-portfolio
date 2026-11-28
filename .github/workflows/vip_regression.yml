@@ -206,6 +206,19 @@ jobs:
           echo "uvm shard $SHARD/$SHARD_COUNT: ${#names[@]} suites"
           python3 tools/run_uvm_tests.py "${names[@]}" | tee reports/uvm/uvm.log
 
+      - name: UVM smoke（其餘有 UVM test 的 VIP；checker 的 warning 也算失敗）
+        if: success() || failure()
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: "3"
+        run: |
+          set -uo pipefail
+          mkdir -p reports/uvm
+          python3 tools/run_uvm_tests.py --smoke --strict --shard "$SHARD/$SHARD_COUNT" | tee reports/uvm/uvm_smoke.log
+          rc=$?
+          cp -f uvm_smoke_report.csv reports/uvm/ 2>/dev/null || true
+          exit $rc
+
       - name: 上傳 UVM 報告
         if: always()
         uses: actions/upload-artifact@v4
