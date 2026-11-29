@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 VIP Portfolio Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""run_uvm_tests.py [VIP ...] [--test NAME[,NAME...]] [--smoke] [--shard K/N] -- build a VIP's UVM
+"""run_uvm_tests.py [VIP ...] [--test NAME[,NAME...]] [--smoke [--strict]] [--shard K/N] -- build a VIP's UVM
 testbench with Verilator and run its UVM tests (default: the RAL test).
 
 The UVM environment (agent, env, register model, tests, tb/top_tb.sv) is
@@ -34,6 +34,8 @@ completion (past time 0) and reports no error: one line per VIP
 (WARN: finished without errors, but the VIP's own checkers warned) and
 ``uvm_smoke_report.csv`` (a run on some VIPs updates their rows; tools/
 gen_uvm_smoke_doc.py renders it as docs/UVM_SMOKE.md).
+--strict (with --smoke) also counts WARN as a failure, so a protocol checker
+that reports a violation with `uvm_warning fails the run (CI uses it).
 --shard K/N keeps every N-th VIP starting at the K-th (0-based) of the list,
 so CI can split a full run over N jobs; a shard of a full run still writes
 its report, holding only that shard's rows.
@@ -380,7 +382,7 @@ def classify_smoke(rc, out):
         return "WARN", 0, detail
     return st, n, detail
 
-def main_smoke(argv, tests_override, shard=lambda names: names):
+def main_smoke(argv, tests_override, shard=lambda names: names, strict=False):
     names = shard(argv or sorted(d for d in os.listdir(VIPS) if d not in SUITES
                                  and os.path.isdir(os.path.join(VIPS, d))))
     rows, bad = [], 0
@@ -400,7 +402,7 @@ def main_smoke(argv, tests_override, shard=lambda names: names):
                 rc, out = run_to_file([exe, "+UVM_TESTNAME=" + t], os.path.dirname(exe), 900, log)
                 st, _, detail = classify_smoke(rc, out)
             rows.append((vip, t, st, 0, detail))
-            bad += st not in ("PASS", "WARN")
+            bad += st not in (("PASS",) if strict else ("PASS", "WARN"))
             print("UVM_SMOKE_%s %s/%s%s" % (st, vip, t, (" -- " + detail) if detail else ""))
             sys.stdout.flush()
         shutil.rmtree(os.path.join(WORK, vip, "obj"), ignore_errors=True)
@@ -439,7 +441,8 @@ def main(argv):
         print("ERROR: uvm-core not found at %s (set UVM_CORE)" % UVM, file=sys.stderr)
         return 2
     if "--smoke" in argv:
-        return main_smoke([a for a in argv if a != "--smoke"], tests_override, shard)
+        return main_smoke([a for a in argv if a not in ("--smoke", "--strict")], tests_override, shard,
+                          strict="--strict" in argv)
     names = shard(argv or sorted(SUITES))
     rows, bad = [], 0
     for vip in names:

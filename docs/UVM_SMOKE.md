@@ -35,6 +35,18 @@
 
 DDR、HBM、LPDDR、UFS、eMMC、SD、ONFI、NVMe、SATA、hbm3 等已有正式 UVM test 的 VIP 由 `tools/run_uvm_tests.py` 的正式 suite 執行（CI），不在本表。
 
+## CI 閘門
+
+CI 的 L1d UVM job 以 `--smoke --strict --shard K/3` 跑本表全部 VIP：`--strict` 把 WARN 也算失敗，所以 protocol checker 以 `uvm_warning` 回報的違規會擋下 PR。正式 suite 本來就只在沒有 VIP warning 時才算 PASS。
+
+## 2026-11-14 的 36 個 WARN（#29）後來的去向
+
+| 去向 | VIP |
+|---|---|
+| 移到商用版，不在公開 repo（2026-11-15） | C_PHY、CCIX、CSI_2、D_PHY、ddr6、ddr7、DigRF、DisplayPort2、DPI、DSI、HBM5、HDMI、HSI、lpddr7、M_PHY、SoundWire、SPMI、UniPro（18 個） |
+| 進了正式 suite（CI；有 VIP warning 就是 FAIL） | DDR、eUSB2、HBM、I2C、ONFI、USB、USB2、USB3（8 個） |
+| 留在本表，之後的修正（例如 #70 的 lpddr5x checker 誤報）讓它們現在 PASS | Bluetooth5、CXS、gddr6、gddr7、hbm4、JESD204、lpddr5、lpddr5x、SPI、ToggleNAND（10 個） |
+
 ## 逐 VIP 結果
 
 | VIP | Test | 結果 | 原因 | 第一個問題 |
