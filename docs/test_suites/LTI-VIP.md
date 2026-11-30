@@ -8,62 +8,76 @@
 |---|---|
 | 類別 | Interconnect |
 | 類型 | UVM VIP |
-| 功能測試 | 1 個檔案，10 個 check，全部通過 |
-| Mutation | 18/19 個 mutant 被偵測（95%） |
-| 判定 | **✅ Sufficient**（10 個 check，mutation score 95%） |
+| 功能測試 | 1 個檔案，35 個 check，全部通過 |
+| Mutation | 28/28 個 mutant 被偵測（100%） |
+| 判定 | **✅ Sufficient**（35 個 check，mutation score 100%） |
 
 ## 2. 可執行的功能測試
 
 執行：`python3 tools/run_func_tests.py LTI-VIP`（Icarus Verilog 或 Verilator 5.054）。
 
-### `tb/func_lti_tb.sv`
+### `tb/smoke_func_tb.sv`
 
-結果：**PASS**（iverilog，10 checks）
+結果：**PASS**（iverilog，35 checks）
 
 模型合約與範圍（摘自測試檔頭）：
 
 ```text
-func_lti_tb.sv -- self-checking functional test for the Arm LTI
-translation-unit model (lti_translation_unit_model, flattened by
-smoke/flatten.py). Run: python3 tools/run_func_tests.py LTI-VIP
-
-Model contract (from tb/top_tb.sv):
-   LA channel: request (la_id, la_addr) accepted on la_valid && la_ready;
-   la_ready is randomly throttled and low while a translation is pending
-   (one outstanding request). LR channel: after 1..6 clocks a one-clock
-   lr_valid returns the same id with resp OK and paddr = VA (identity map),
-   or resp FAULT and paddr 0 when VA[51:48] == 0xF.
+Functional smoke testbench (LTI DUT model)
 ```
 
 | # | Check | 類型 |
 |---|---|---|
-| 1 | no ready / no response during reset | check |
-| 2 | translation returns the request id, OKAY and the identity-mapped PA | check |
-| 3 | VA[51:48]=0xF faults with PA 0 | check |
-| 4 | VA just below the fault region translates | check |
-| 5 | every response arrives within 1..7 clocks of acceptance | check |
-| 6 | 80 random requests: ids, responses and PAs all correct | check |
-| 7 | six distinct translation latencies, one per timer value 1..6 (%0d..%0d, %0d values) | check |
-| 8 | la_ready is low while a translation is outstanding | check |
-| 9 | exactly one single-clock lr_valid per request | check |
-| 10 | reset clears pending state | check |
+| 1 | idle in reset | check |
+| 2 | page 0: VA[11:0] kept, PPN from the table | check |
+| 3 | TLB miss %0d clocks, hit %0d | check |
+| 4 | read-only page: write PERMFAULT, read OKAY | check |
+| 5 | secure page: non-secure PERMFAULT, secure OKAY | check |
+| 6 | invalid page: TRANSFAULT | check |
+| 7 | VA above the table: TRANSFAULT | check |
+| 8 | page 63 | check |
+| 9 | pages 10 and 11 | check |
+| 10 | fault latency %0d | check |
+| 11 | no protocol error so far | check |
+| 12 | ID of a fault reused without LC | check |
+| 13 | hit answered before the earlier miss | check |
+| 14 | TLB round robin: %0d %0d %0d %0d | check |
+| 15 | response order of the eight %016h | check |
+| 16 | all contexts open: la_ready low | check |
+| 17 | ninth request held | check |
+| 18 | ninth request served after an LC | check |
+| 19 | every LC matched | check |
+| 20 | duplicate ID: no response, mask 01 | check |
+| 21 | the open translation still completes | check |
+| 22 | second LC for an ID | check |
+| 23 | LC for an unknown ID | check |
+| 24 | LC after a fault | check |
+| 25 | LC before the response | check |
+| 26 | the translation completes normally afterwards | check |
+| 27 | lr_ready low: response waits | check |
+| 28 | LR held stable for %0d clocks | check |
+| 29 | six responses under back-pressure | check |
+| 30 | no error in the burst | check |
+| 31 | golden: LA waits %0d, LC waits %0d | check |
+| 32 | reset clears the unit | check |
+| 33 | reset closed every context | check |
+| 34 | TLB empty after reset | check |
+| 35 | page 6 write PERMFAULT, page 7 write OKAY | check |
 
 ## 3. UVM 測試平台內容
 
-UVM 測試需商用模擬器（VCS / Xcelium / Questa）執行；開源流程只做 elaboration（L1a）。
+UVM agent test（`lti_func_test`：directed + constrained-random 流量，scoreboard 以 DUT 模型的參考模型逐筆比對，並比對 driver 與 monitor 的 transaction）在 Verilator 上以 `python3 tools/run_uvm_tests.py LTI-VIP` 執行；agent 由 `tools/gen_uvm_agents.py` 依 `tools/uvm_agents/` 的協定 spec 產生。
 
 | 項目 | 數量 | 名稱 |
 |---|---|---|
-| UVM tests | 3 | `lti_base_test`, `lti_random_test`, `lti_regression_test` |
-| Sequences | 11 | `lti_base_sequence`, `lti_low_addr_seq`, `lti_high_addr_seq`, `lti_id_sweep_seq`, `lti_same_va_seq`, `lti_back_to_back_seq`, `lti_error_inject_seq`, `lti_reset_seq`, `lti_random_sequence`, `lti_regression_sequence`, `lti_transaction` |
-| SVA（assert / cover property） | 19 / 2 | `a_lti_l1_clk`, `a_lti_l1_rst`, `a_lti_l1_state`, `a_lti_l1_valid`, `a_lti_trans_idle`, `a_lti_trans_request`, `a_lti_trans_translate`, `a_lti_trans_response`, `a_lti_trans_fault`, `a_lti_l3_reset_idle`, `a_lti_l3_no_stuck`, `a_lti_l3_full_cycle` … |
-| Covergroups / coverpoints | 3 / 9 | |
+| UVM tests | 2 | `lti_base_test`, `lti_func_test` |
+| Sequences | 3 | `lti_base_sequence`, `lti_directed_sequence`, `lti_transaction` |
+| SVA（assert / cover property） | 10 / 5 | - |
+| Covergroups / coverpoints | 1 / 6 | |
 
 ## 4. 充分度判定與缺口
 
-判定：**✅ Sufficient**（10 個 check，mutation score 95%）。
+判定：**✅ Sufficient**（35 個 check，mutation score 100%）。
 
-未被偵測的 mutant（測試缺口或等價 mutant）：
-
-- `dut_lti_translation_unit_model.sv:64 > -> >= in condition [if (xlate_timer > 1) begin]`
+無已知缺口。
 
