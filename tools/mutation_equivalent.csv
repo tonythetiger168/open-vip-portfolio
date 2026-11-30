@@ -498,3 +498,16 @@ USB_PD-VIP,dut_usb_pd_smoke_model.sv:243,1'b0 inverted,"wait_gc left set when a 
 USB-VIP,dut_usb4_smoke_model.sv:206,1 -> 2,"default path index -1 -> -2: the only use is the p < 0 test for an unknown HopID, which both values pass"
 USB-VIP,dut_usb4_smoke_model.sv:231,1'b0 inverted,"poison reset value: it is only read at the end of a packet, and every packet start (w_first) reloads it"
 USB-VIP,dut_usb_pd_smoke_model.sv:243,1'b0 inverted,"wait_gc left set when a Hard Reset is sent: the policy engine is in P_HRST, whose branch clears wait_gc on the clock after the 4-symbol ordered set"
+ACE_Lite-UVM-VIP,dut_ace_lite_model.sv:129,1'b0 inverted,queue-entry reset values; an entry is always written when its request is accepted before the head reads it
+ACE_Lite-UVM-VIP,dut_ace_lite_model.sv:187,1'b0 inverted,rlast is only meaningful with rvalid; the next R beat assigns rlast before rvalid rises
+ATB-UVM-VIP,dut_atb_model.sv:44,0 -> 1,FIFO storage reset values; every entry is written before it is popped
+ATB-UVM-VIP,dut_atb_model.sv:44,16 -> 17,reset loop index past the 16-entry FIFO (out-of-range write is ignored)
+ATB-UVM-VIP,dut_atb_model.sv:44,1'b0 inverted,FIFO storage reset values; every entry is written before it is popped
+ATB-UVM-VIP,dut_atb_model.sv:60,4 -> 5,lane 4 never passes b <= atbytes (ATBYTES is at most 3)
+Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:50,0 -> 1,packet buffer reset values; every word is written by its beat before it is output
+Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:50,16 -> 17,reset loop index past the 16-word packet buffer (out-of-range write is ignored)
+Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:53,1'b0 inverted,"holding-register reset values; a phantom held beat out of reset has no startofpacket and is dropped like any beat outside a packet, and every real held beat loads all fields"
+Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:54,1'b0 inverted,startofpacket / endofpacket reset values are don't-cares while aso_valid is low; the first presented beat assigns both
+Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:61,> -> >= in condition,n == 16 gives last beat 15 on both arms
+Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:66,1'b0 inverted,startofpacket / endofpacket after the last beat are don't-cares while aso_valid is low; the next presented beat assigns both
+Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:84,1'b0 inverted,beat-field defaults are only read when b_v is set and both branches that set b_v assign every field
