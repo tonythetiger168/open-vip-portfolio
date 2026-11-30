@@ -78,13 +78,6 @@ TileLink-VIP,dut_tilelink_device_model.sv:30,0 -> 1,initial value overwritten by
 TileLink-VIP,dut_tilelink_device_model.sv:34,0 -> 1,initial value overwritten by the reset branch (clocked while reset is low)
 TileLink-VIP,dut_tilelink_device_model.sv:47,0 -> 1,only changes the random a_ready throttle probability
 TileLink-VIP,dut_tilelink_device_model.sv:47,!= flipped,only changes the random a_ready throttle probability
-LTI-VIP,dut_lti_translation_unit_model.sv:29,0 -> 1,initial value overwritten by the reset branch (clocked while reset is low)
-LTI-VIP,dut_lti_translation_unit_model.sv:34,0 -> 1,initial value overwritten by the reset branch (clocked while reset is low)
-LTI-VIP,dut_lti_translation_unit_model.sv:35,0 -> 1,xlate_timer is reloaded on every acceptance before it is used
-LTI-VIP,dut_lti_translation_unit_model.sv:46,0 -> 1,xlate_timer is reloaded on every acceptance before it is used
-LTI-VIP,dut_lti_translation_unit_model.sv:49,4 -> 5,only changes the random la_ready throttle probability
-LTI-VIP,dut_lti_translation_unit_model.sv:49,0 -> 1,only changes the random la_ready throttle probability
-LTI-VIP,dut_lti_translation_unit_model.sv:49,!= flipped,only changes the random la_ready throttle probability
 I2S-VIP,dut_i2s_receiver_loopback.sv:19,0 -> 1,initial value overwritten by the reset branch
 I2S-VIP,dut_i2s_receiver_loopback.sv:40,0 -> 1,initial value overwritten by the reset branch
 I2S-VIP,dut_i2s_receiver_loopback.sv:43,1'b0 inverted,initial value overwritten by the reset branch
@@ -197,9 +190,6 @@ OCP-VIP,dut_ocp_slave_model.sv:47,0 -> 1,only changes the random SCmdAccept thro
 OCP-VIP,dut_ocp_slave_model.sv:47,!= flipped,only changes the random SCmdAccept throttle probability
 TileLink-VIP,dut_tilelink_device_model.sv:48,4 -> 5,only changes the random a_ready throttle probability
 TileLink-VIP,dut_tilelink_device_model.sv:48,!= flipped,only changes the random a_ready throttle probability
-LTI-VIP,dut_lti_translation_unit_model.sv:50,4 -> 5,only changes the random la_ready throttle probability
-LTI-VIP,dut_lti_translation_unit_model.sv:50,0 -> 1,only changes the random la_ready throttle probability
-LTI-VIP,dut_lti_translation_unit_model.sv:50,!= flipped,only changes the random la_ready throttle probability
 Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:34,1'b0 inverted,skid_sop is reloaded with the beat before skid_valid makes it visible
 Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:35,1'b0 inverted,skid_eop is reloaded with the beat before skid_valid makes it visible
 Bluetooth5-VIP,dut_bluetooth5_dut.sv:55,0 -> 1,tx_idx is reloaded at the end of the turnaround before PEER_SEND reads it
@@ -508,3 +498,9 @@ CXS-VIP,dut_cxs_model.sv:51,1'b0 inverted,disc is only read while a packet is op
 CXS-VIP,dut_cxs_model.sv:53,1'b0 inverted,pk_eop / pk_abort are only meaningful with pk_valid and are loaded on the first pop
 CXS-VIP,dut_cxs_model.sv:85,1'b0 inverted,ds is only read while a packet is open and every START clears it
 CXS-VIP,dut_cxs_model.sv:108,&& flipped,the extra case is RUN where the branch only rewrites CXSACTIVEACK = 1 or counts down adly (reloaded in STOP)
+LTI-VIP,dut_lti_model.sv:57,8 -> 9,the extra iteration writes context 8 which does not exist
+LTI-VIP,dut_lti_model.sv:58,0 -> 1,tlb_pg[0] is only compared while tlb_v[0] is set and tlb_v is cleared by the reset
+LTI-VIP,dut_lti_model.sv:66,8 -> 9,the extra iteration reads context 8 which does not exist (X: never matches)
+LTI-VIP,dut_lti_model.sv:77,7 -> 8,the extra iteration reads context 8 which does not exist (X: never matches)
+LTI-VIP,dut_lti_model.sv:87,7 -> 8,the extra iteration reads context 8 which does not exist (X: never matches)
+LTI-VIP,dut_lti_model.sv:93,4 -> 5,the extra iteration reads TLB entry 4 which does not exist (X: never matches)
