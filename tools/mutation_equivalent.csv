@@ -93,14 +93,6 @@ I2S-VIP,dut_i2s_receiver_loopback.sv:53,0 -> 1,rcnt is reloaded at the WS rising
 I2S-VIP,dut_i2s_receiver_loopback.sv:69,24 -> 25,the extra shift happens only for slots longer than 24 bits, which are never stored (lcnt != 24)
 I2S-VIP,dut_i2s_receiver_loopback.sv:77,0 -> 1,rcnt is reloaded at the next WS rising edge before it is used
 CAN-VIP,dut_can_node_model.sv:194,0 -> 1,initial value overwritten by the reset branch
-CXS-VIP,dut_cxs_receiver_model.sv:34,0 -> 1,initial value overwritten by the reset branch
-CXS-VIP,dut_cxs_receiver_model.sv:36,0 -> 1,initial value overwritten by the reset branch
-CXS-VIP,dut_cxs_receiver_model.sv:37,0 -> 1,initial value overwritten by the reset branch
-CXS-VIP,dut_cxs_receiver_model.sv:44,0 -> 1,in_pkt after reset chains from the reset CRC of 0x00: same CRC as a fresh packet
-CXS-VIP,dut_cxs_receiver_model.sv:50,&& flipped,only selects a `uvm_warning message (not an observable output)
-CXS-VIP,dut_cxs_receiver_model.sv:50,! dropped in condition,only selects a `uvm_warning message (not an observable output)
-CXS-VIP,dut_cxs_receiver_model.sv:59,1 -> 2,inside a `uvm_info message text
-CXS-VIP,dut_cxs_receiver_model.sv:62,&& flipped,differs only for a flit sent while active_ack is low in the middle of a packet (outside the CXS link-activation contract)
 ONFI-VIP,dut_onfi_nand_model.sv:9,64 -> 65,changes the internal storage key layout consistently for program / read / erase (no observable effect)
 ONFI-VIP,dut_onfi_nand_model.sv:43,0 -> 1,initial value overwritten by the reset branch
 ONFI-VIP,dut_onfi_nand_model.sv:153,0 -> 1,wr_ptr is cleared again by every 80h / EFh command before it is used
@@ -511,3 +503,8 @@ Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:54,1'b0 inverted,startofpacket / endofp
 Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:61,> -> >= in condition,n == 16 gives last beat 15 on both arms
 Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:66,1'b0 inverted,startofpacket / endofpacket after the last beat are don't-cares while aso_valid is low; the next presented beat assigns both
 Avalon_ST-UVM-VIP,dut_avalon_st_model.sv:84,1'b0 inverted,beat-field defaults are only read when b_v is set and both branches that set b_v assign every field
+CXS-VIP,dut_cxs_model.sv:49,0 -> 1,FIFO entry 0 is written before it is read: its reset value is never output
+CXS-VIP,dut_cxs_model.sv:51,1'b0 inverted,disc is only read while a packet is open and every START clears it
+CXS-VIP,dut_cxs_model.sv:53,1'b0 inverted,pk_eop / pk_abort are only meaningful with pk_valid and are loaded on the first pop
+CXS-VIP,dut_cxs_model.sv:85,1'b0 inverted,ds is only read while a packet is open and every START clears it
+CXS-VIP,dut_cxs_model.sv:108,&& flipped,the extra case is RUN where the branch only rewrites CXSACTIVEACK = 1 or counts down adly (reloaded in STOP)
