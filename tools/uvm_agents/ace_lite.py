@@ -559,6 +559,25 @@ initial begin
     @(negedge clk); awvalid = 0; arvalid = 0; awbar = 0; arbar = 0; awlen = 0;
     wait_r(1); wait_b(1);
     chk(b_rsp[b0 % 128] == 2'b10 && r_rsp[r0 % 512] == 2'b00, "barrier with AWLEN 1: SLVERR on B only");
+    // a read barrier with a length: SLVERR on R only
+    r0 = nr; b0 = nb;
+    awvalid = 1; awid = 4'h3; awlen = 0; awbar = 2'b01; arvalid = 1; arid = 4'h3; arlen = 1; arbar = 2'b01;
+    t = 0;
+    while (!(awready && arready) && t < 50) begin #1; if (!(awready && arready)) @(negedge clk); t++; end
+    @(negedge clk); awvalid = 0; arvalid = 0; awbar = 0; arbar = 0; arlen = 0;
+    wait_r(1); wait_b(1);
+    chk(b_rsp[b0 % 128] == 2'b00 && r_rsp[r0 % 512] == 2'b10 && r_last[r0 % 512], "barrier with ARLEN 1: SLVERR on R only");
+    // a read barrier alone waits for its write barrier
+    arvalid = 1; arid = 4'h4; araddr = 0; arlen = 0; arburst = INCR; arsnoop = 0; ardomain = D_ISH; arbar = 2'b01;
+    idle(4);
+    chk(!arready, "a read barrier waits for its write barrier");
+    r0 = nr; b0 = nb;
+    awvalid = 1; awid = 4'h4; awaddr = 0; awlen = 0; awburst = INCR; awsnoop = 0; awdomain = D_ISH; awbar = 2'b01;
+    t = 0;
+    while (!(awready && arready) && t < 50) begin #1; if (!(awready && arready)) @(negedge clk); t++; end
+    @(negedge clk); awvalid = 0; arvalid = 0; awbar = 0; arbar = 0;
+    wait_r(1); wait_b(1);
+    chk(b_rsp[b0 % 128] == 2'b00 && r_rsp[r0 % 512] == 2'b00, "then the pair goes through");
     // R of a barrier held back: the next read waits behind it
     r0 = nr; b0 = nb; rready = 0;
     awvalid = 1; awid = 4'hB; awbar = 2'b01; arvalid = 1; arid = 4'hB; arbar = 2'b01;
@@ -605,7 +624,7 @@ initial begin
     chk(rdata == 64'h3000 && rid == 4'h8, "a read queued after a write returns the new data");
   end
   idle(10);
-  chk(n_awwait == 15 && n_arwait == 39 && n_wwait == 34 && rv_hold_bad == 0,
+  chk(n_awwait == 19 && n_arwait == 45 && n_wwait == 35 && rv_hold_bad == 0,
       $sformatf("wait states AW %0d AR %0d W %0d", n_awwait, n_arwait, n_wwait));
 
   // ---- reset in the middle of a read burst (line 0 has a dirty copy)

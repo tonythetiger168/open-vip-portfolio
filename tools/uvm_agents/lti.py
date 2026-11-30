@@ -317,8 +317,16 @@ initial begin
 
   // ---- eight contexts: the ninth request waits for an LC
   r0 = nr;
+  lr_ready = 0;                                      // all eight ready together: LR by context
   for (int i = 0; i < 8; i++) req(8'h40 + i, 52'h0_0100 + 8 * i, 0, 0);
+  idle(12);
+  lr_ready = 1;
   wr(8);
+  begin
+    bit [63:0] ord;
+    for (int k = 0; k < 8; k++) ord[8 * k +: 8] = r_id[(r0 + k) % 256];
+    chk(ord == 64'h4746454443424041, $sformatf("response order of the eight %016h", ord));
+  end
   idle(2);
   chk(!la_ready, "all contexts open: la_ready low");
   la_valid = 1; la_id = 8'h48; la_addr = 52'h0_0200; la_rw = 0; la_ns = 0;
@@ -336,26 +344,28 @@ initial begin
   r0 = nr; emask = 0;
   req(8'h50, 52'h0_0300, 0, 0); wr(1);
   req(8'h50, 52'h0_0400, 0, 0);
+  idle(3);
+  req(8'h50, 52'h0_0500, 0, 0);                      // again, at another LFSR phase
   idle(12);
-  chk(nr == r0 + 1 && emask == 8'h01 && ne == 1, "duplicate ID: no response, mask 01");
+  chk(nr == r0 + 1 && emask == 8'h01 && ne == 2, "duplicate ID: no response, mask 01");
   comp(8'h50);
-  chk(ne == 1, "the open translation still completes");
+  chk(ne == 2, "the open translation still completes");
   // ---- bad completions
   emask = 0;
   comp(8'h50);                                       // twice
-  idle(1); chk(emask == 8'h02 && ne == 2, "second LC for an ID");
+  idle(1); chk(emask == 8'h02 && ne == 3, "second LC for an ID");
   comp(8'h99);                                       // never requested
-  idle(1); chk(ne == 3, "LC for an unknown ID");
+  idle(1); chk(ne == 4, "LC for an unknown ID");
   r0 = nr;
   req(8'h51, 52'h0_3000, 0, 0); wr(1);
   comp(8'h51);                                       // after a fault
-  idle(1); chk(ne == 4, "LC after a fault");
+  idle(1); chk(ne == 5, "LC after a fault");
   r0 = nr;
   req(8'h52, 52'h0_7700, 0, 0);                      // page 7: miss
   comp(8'h52);                                       // before LR
-  idle(1); chk(ne == 5 && emask == 8'h02, "LC before the response");
+  idle(1); chk(ne == 6 && emask == 8'h02, "LC before the response");
   wr(1); comp(8'h52);
-  idle(1); chk(ne == 5 && rsp(0, 8'h52, 2'b00, pa(7, 12'h700)), "the translation completes normally afterwards");
+  idle(1); chk(ne == 6 && rsp(0, 8'h52, 2'b00, pa(7, 12'h700)), "the translation completes normally afterwards");
 
   // ---- LR held while lr_ready is low
   r0 = nr;
@@ -386,8 +396,8 @@ initial begin
     chk(ok && nr == r0 + 6, "six responses under back-pressure");
   end
   for (int k = 0; k < 6; k++) if (r_rs[(r0 + k) % 256] == 2'b00) comp(r_id[(r0 + k) % 256]);
-  chk(ne == 5 && hold_bad == 0, "no error in the burst");
-  chk(nwait == 26 && nlcw == 14, $sformatf("golden: LA waits %0d, LC waits %0d", nwait, nlcw));
+  chk(ne == 6 && hold_bad == 0, "no error in the burst");
+  chk(nwait == 26 && nlcw == 11, $sformatf("golden: LA waits %0d, LC waits %0d", nwait, nlcw));
 
   // ---- reset with translations open
   req(8'h80, 52'h0_0000, 0, 0);
@@ -400,6 +410,11 @@ initial begin
   r0 = nr;
   req(8'h80, 52'h0_0008, 0, 0); wr(1);
   chk(r_lat[r0 % 256] >= 6, "TLB empty after reset");
+  // ---- read-only pages are the ones with index % 5 == 1
+  r0 = nr;
+  req(8'h81, 52'h0_6010, 1, 0); wr(1);              // page 6: read-only
+  req(8'h82, 52'h0_7010, 1, 0); wr(2); comp(8'h82); // page 7: writable
+  chk(rsp(0, 8'h81, 2'b10, 0) && rsp(1, 8'h82, 2'b00, pa(7, 12'h010)), "page 6 write PERMFAULT, page 7 write OKAY");
 
   if (fails == 0) $display("FUNC_PASS checks=%0d", checks);
   else            $display("FUNC_FAIL checks=%0d fails=%0d", checks, fails);
