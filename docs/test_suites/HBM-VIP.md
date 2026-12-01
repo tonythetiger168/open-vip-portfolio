@@ -67,9 +67,9 @@ UVM 測試需商用模擬器（VCS / Xcelium / Questa）執行；開源流程只
 
 | 項目 | 數量 | 名稱 |
 |---|---|---|
-| UVM tests | 3 | `memory_base_test`, `memory_directed_test`, `memory_coverage_regression_test` |
-| Sequences | 21 | `ddr_seq_item`, `lpddr_seq_item`, `ufs_seq_item`, `unipro_seq_item`, `emmc_seq_item`, `onfi_seq_item`, `sd_seq_item`, `hbm_seq_item`, `hbm_base_seq`, `hbm_rw_seq`, `hbm_write_seq`, `hbm_read_seq`, `hbm_refresh_seq`, `hbm_bank_conflict_seq`, `hbm_back_to_back_seq`, `hbm_page_hit_seq`, `hbm_page_miss_seq`, `hbm_stress_seq`, `hbm_regression_seq`, `hbm_cov_cmd_seq` |
-| SVA（assert / cover property） | 28 / 24 | `assert_p_hbm_cmd_valid`, `cover_p_hbm_cmd_valid`, `assert_p_hbm_addr_valid`, `cover_p_hbm_addr_valid`, `assert_p_hbm_data_valid`, `cover_p_hbm_data_valid`, `assert_p_hbm_no_x`, `cover_p_hbm_no_x`, `assert_p_hbm_tRCD`, `cover_p_hbm_tRCD`, `assert_p_hbm_tRP`, `cover_p_hbm_tRP` … |
+| UVM tests | 5 | `memory_base_test`, `memory_directed_test`, `memory_hbm_data_err_test`, `memory_hbm_timing_err_test`, `memory_coverage_regression_test` |
+| Sequences | 22 | `ddr_seq_item`, `lpddr_seq_item`, `ufs_seq_item`, `unipro_seq_item`, `emmc_seq_item`, `onfi_seq_item`, `sd_seq_item`, `hbm_seq_item`, `hbm_base_seq`, `hbm_rw_seq`, `hbm_write_seq`, `hbm_read_seq`, `hbm_refresh_seq`, `hbm_bank_conflict_seq`, `hbm_back_to_back_seq`, `hbm_page_hit_seq`, `hbm_page_miss_seq`, `hbm_stress_seq`, `hbm_data_seq`, `hbm_regression_seq` |
+| SVA（assert / cover property） | 29 / 25 | `assert_p_hbm_cmd_valid`, `cover_p_hbm_cmd_valid`, `assert_p_hbm_addr_valid`, `cover_p_hbm_addr_valid`, `assert_p_hbm_data_valid`, `cover_p_hbm_data_valid`, `assert_p_hbm_no_x`, `cover_p_hbm_no_x`, `assert_p_hbm_tRCD`, `cover_p_hbm_tRCD`, `assert_p_hbm_tRP`, `cover_p_hbm_tRP` … |
 | Covergroups / coverpoints | 10 / 25 | |
 
 ## 4. 充分度判定與缺口

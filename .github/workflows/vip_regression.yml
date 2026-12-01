@@ -309,6 +309,15 @@ jobs:
           test "$COV_RESULT" = success
           echo "AGGREGATE jobs fast=$FAST_RESULT uvm=$UVM_RESULT coverage=$COV_RESULT"
 
+      # 報告 CSV 也印進 log（各列加 CSV|<檔名>| 前綴），讓無法下載 artifact 的環境可從 job log 還原
+      - name: 印出報告 CSV
+        if: always()
+        run: |
+          for f in coverage_report.csv reports-in/l1-fast/func/func_report.csv reports-in/l1-uvm-*/uvm/uvm_smoke_report.csv; do
+            [ -f "$f" ] && sed "s#^#CSV|$f|#" "$f"
+          done
+          true
+
       - name: 上傳彙總報告
         if: always()
         uses: actions/upload-artifact@v4

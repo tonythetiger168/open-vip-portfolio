@@ -9,8 +9,8 @@
 | 類別 | Interconnect |
 | 類型 | UVM VIP |
 | 功能測試 | 1 個檔案，2079 個 check，全部通過 |
-| Mutation | 10/10 個 mutant 被偵測（100%） |
-| 判定 | **✅ Sufficient**（2079 個 check，mutation score 100%） |
+| Mutation | 23/29 個 mutant 被偵測（79%） |
+| 判定 | **🟡 Partial**（mutation score 79%） |
 
 ## 2. 可執行的功能測試
 
@@ -53,7 +53,14 @@ UVM 測試需商用模擬器（VCS / Xcelium / Questa）執行；開源流程只
 
 ## 4. 充分度判定與缺口
 
-判定：**✅ Sufficient**（2079 個 check，mutation score 100%）。
+判定：**🟡 Partial**（mutation score 79%）。
 
-無已知缺口。
+未被偵測的 mutant（測試缺口或等價 mutant）：
+
+- `dut_tilelink_device_model.sv:72 <= -> < in condition [if (op == A_PUTFULL || op == A_PUTPART || op == A_INTENT || ]`
+- `dut_tilelink_device_model.sv:135 4 -> 5 [for (int k = 0; k < 4; k++) begin q_v[k] <= 1'b0; q_full[k] ]`
+- `dut_tilelink_device_model.sv:136 1024 -> 1025 [for (int w = 0; w < 1024; w++) mem[w] <= 32'h0;]`
+- `dut_tilelink_device_model.sv:189 16 -> 17 [for (int b = 0; b < 16; b++) r_buf[b] <= 32'h0;]`
+- `dut_tilelink_device_model.sv:193 < -> <= in condition [if (b < d_beats_of(A_GET, q_size[pick_k])) r_buf[b] <= mem[w]`
+- `dut_tilelink_device_model.sv:198 4 -> 5 [for (int l = 0; l < 4; l++)]`
 

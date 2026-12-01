@@ -8,62 +8,90 @@
 |---|---|
 | 類別 | Interconnect |
 | 類型 | UVM VIP |
-| 功能測試 | 1 個檔案，11 個 check，全部通過 |
-| Mutation | 10/10 個 mutant 被偵測（100%） |
-| 判定 | **✅ Sufficient**（11 個 check，mutation score 100%） |
+| 功能測試 | 1 個檔案，49 個 check，全部通過 |
+| Mutation | 28/28 個 mutant 被偵測（100%） |
+| 判定 | **✅ Sufficient**（49 個 check，mutation score 100%） |
 
 ## 2. 可執行的功能測試
 
 執行：`python3 tools/run_func_tests.py CXS-VIP`（Icarus Verilog 或 Verilator 5.054）。
 
-### `tb/func_cxs_tb.sv`
+### `tb/smoke_func_tb.sv`
 
-結果：**PASS**（iverilog，11 checks）
+結果：**PASS**（iverilog，49 checks）
 
 模型合約與範圍（摘自測試檔頭）：
 
 ```text
-func_cxs_tb.sv -- self-checking functional test for the CXS receiver model
-(cxs_receiver_model, flattened by smoke/flatten.py).
-Run: python3 tools/run_func_tests.py CXS-VIP
-
-Model contract (from tb/top_tb.sv):
-   cxs_active_ack follows cxs_active_req one clock later. Flits are accepted
-   only while active_ack is high; each accepted flit folds its 64-bit data
-   into a running CRC-8 (poly 0x07, byte 0 first) that restarts at every
-   packet; cxs_last ends a packet and bumps the packet counter. A gap
-   (valid low) inside a packet abandons it. CRC and counters are internal,
-   so the test reads them hierarchically (white-box).
+Functional smoke testbench (CXS DUT model)
 ```
 
 | # | Check | 類型 |
 |---|---|---|
-| 1 | active_ack low out of reset | check |
-| 2 | flit sent before active_ack is not accepted | check |
-| 3 | active_ack follows active_req after one clock | check |
-| 4 | single-flit packet counted with correct CRC-8 | check |
-| 5 | 5-flit packet: CRC chained across flits | check |
-| 6 | CRC restarts at each packet | check |
-| 7 | packet abandoned on a valid gap (not counted) | check |
-| 8 | next packet after abandon starts a fresh CRC | check |
-| 9 | active_ack drops one clock after active_req | check |
-| 10 | flits ignored after deactivation | check |
-| 11 | reset clears ack and packet count | check |
+| 1 | idle in reset | check |
+| 2 | STOP: no CXSACTIVEACK, no credits | check |
+| 3 | CXSACTIVEACK %0d clocks after CXSACTIVEREQ | check |
+| 4 | no credit before RUN | check |
+| 5 | 8 credits granted, no more (%0d) | check |
+| 6 | five words out (%0d) | check |
+| 7 | START0 + END0 in slot 0: one word, slot 1 ignored | check |
+| 8 | END0PTR = 1: two-word packet | check |
+| 9 | START1 / END1: two packets in a flit | check |
+| 10 | four-word packet over three flits | check |
+| 11 | packet starting in the slot after an END | check |
+| 12 | no error so far | check |
+| 13 | END0ERR on a one-slot packet | check |
+| 14 | END1ERR: only the second packet | check |
+| 15 | END0ERR: only the first packet | check |
+| 16 | END0ERR with END0PTR = 1 | check |
+| 17 | END errors are not receiver errors | check |
+| 18 | aborts: nine entries (%0d) | check |
+| 19 | START in slot 0 of an open packet: marker before the new packet | check |
+| 20 | START in slot 1: slot 0 still belongs to the open packet | check |
+| 21 | ABORT reported for each | check |
+| 22 | orphan ENDs reported, nothing output | check |
+| 23 | 16-word packet passes whole | check |
+| 24 | 17-word packet: 16 words and a marker (%0d) | check |
+| 25 | LONG reported once | check |
+| 26 | words after the cut dropped, START after the cut is not an abort | check |
+| 27 | malformed flits dropped | check |
+| 28 | CNTL reported for each (%0d) | check |
+| 29 | CXSLAST: only the flit that leaves a packet open | check |
+| 30 | flit without a credit: NOCRD, dropped | check |
+| 31 | credit return underflow: RTN | check |
+| 32 | CXSDEACTHINT after 24 idle clocks (%0d) | check |
+| 33 | a flit clears CXSDEACTHINT | check |
+| 34 | credits back to 8 | check |
+| 35 | CXSACTIVEACK held while credits are out | check |
+| 36 | seven credits returned (%0d) | check |
+| 37 | STOP after the last return | check |
+| 38 | flit in DEACTIVATE accepted | check |
+| 39 | no credit in STOP | check |
+| 40 | flit in STOP: STATE + NOCRD | check |
+| 41 | credit return in STOP: STATE + RTN | check |
+| 42 | flit in ACTIVATE: STATE + NOCRD | check |
+| 43 | RUN again | check |
+| 44 | 80 words in order, none lost | check |
+| 45 | credit wait states %0d, max held %0d | check |
+| 46 | golden: ACTIVATE clocks %0d, waits %0d, grants %0d | check |
+| 47 | reset clears the receiver | check |
+| 48 | credits again after reset | check |
+| 49 | reset closed the open packet | check |
 
 ## 3. UVM 測試平台內容
 
-UVM 測試需商用模擬器（VCS / Xcelium / Questa）執行；開源流程只做 elaboration（L1a）。
+UVM agent test（`cxs_func_test`：directed + constrained-random 流量，scoreboard 以 DUT 模型的參考模型逐筆比對，並比對 driver 與 monitor 的 transaction）在 Verilator 上以 `python3 tools/run_uvm_tests.py CXS-VIP` 執行；agent 由 `tools/gen_uvm_agents.py` 依 `tools/uvm_agents/` 的協定 spec 產生。
 
 | 項目 | 數量 | 名稱 |
 |---|---|---|
-| UVM tests | 3 | `cxs_base_test`, `cxs_random_test`, `cxs_regression_test` |
-| Sequences | 12 | `cxs_base_sequence`, `cxs_single_flit_seq`, `cxs_multi_flit_seq`, `cxs_cntl_walk_seq`, `cxs_data_corner_seq`, `cxs_back_to_back_seq`, `cxs_deactivate_seq`, `cxs_error_inject_seq`, `cxs_reset_seq`, `cxs_random_sequence`, `cxs_regression_sequence`, `cxs_transaction` |
-| SVA（assert / cover property） | 19 / 2 | `a_cxs_l1_clk`, `a_cxs_l1_rst`, `a_cxs_l1_state`, `a_cxs_l1_valid`, `a_cxs_trans_idle`, `a_cxs_trans_activate`, `a_cxs_trans_data_tx`, `a_cxs_trans_deactivate`, `a_cxs_trans_link_error`, `a_cxs_l3_reset_idle`, `a_cxs_l3_no_stuck`, `a_cxs_l3_full_cycle` … |
-| Covergroups / coverpoints | 3 / 8 | |
+| UVM tests | 2 | `cxs_base_test`, `cxs_func_test` |
+| Sequences | 3 | `cxs_base_sequence`, `cxs_directed_sequence`, `cxs_transaction` |
+| SVA（assert / cover property） | 11 / 5 | - |
+| Covergroups / coverpoints | 1 / 15 | |
 
 ## 4. 充分度判定與缺口
 
-判定：**✅ Sufficient**（11 個 check，mutation score 100%）。
+判定：**✅ Sufficient**（49 個 check，mutation score 100%）。
 
 無已知缺口。
 

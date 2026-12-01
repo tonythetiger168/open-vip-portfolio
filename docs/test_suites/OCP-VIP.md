@@ -8,61 +8,77 @@
 |---|---|
 | 類別 | Interconnect |
 | 類型 | UVM VIP |
-| 功能測試 | 1 個檔案，12 個 check，全部通過 |
-| Mutation | 7/7 個 mutant 被偵測（100%） |
-| 判定 | **✅ Sufficient**（12 個 check，mutation score 100%） |
+| 功能測試 | 1 個檔案，36 個 check，全部通過 |
+| Mutation | 28/28 個 mutant 被偵測（100%） |
+| 判定 | **✅ Sufficient**（36 個 check，mutation score 100%） |
 
 ## 2. 可執行的功能測試
 
 執行：`python3 tools/run_func_tests.py OCP-VIP`（Icarus Verilog 或 Verilator 5.054）。
 
-### `tb/func_ocp_tb.sv`
+### `tb/smoke_func_tb.sv`
 
-結果：**PASS**（verilator，12 checks）
+結果：**PASS**（iverilog，36 checks）
 
 模型合約與範圍（摘自測試檔頭）：
 
 ```text
-func_ocp_tb.sv -- self-checking functional test for the OCP slave model
-(ocp_slave_model, flattened by smoke/flatten.py).
-Run: python3 tools/run_func_tests.py OCP-VIP
-
-Model contract (from tb/top_tb.sv), OCP 2.x basic signals:
-   MCmd (WR=1, RD=2) is held until SCmdAccept (randomly throttled, low while
-   a request is outstanding). After 1..4 clocks a one-clock SResp returns
-   DVA (with SData for reads) or ERR for MAddr[11:8] == 0xF. Unwritten
-   addresses read 0.
+Functional smoke testbench (OCP DUT model)
 ```
 
 | # | Check | 類型 |
 |---|---|---|
-| 1 | no accept / no response with MCmd idle | check |
-| 2 | write gets DVA response | check |
-| 3 | read returns DVA with the written data | check |
-| 4 | unwritten address reads 0 | check |
-| 5 | write to MAddr[11:8]=0xF returns ERR | check |
-| 6 | read from the error region returns ERR | check |
-| 7 | second write overwrites the first | check |
-| 8 | 60 random reads/writes: data, DVA and 1..4 clock latency all correct | check |
-| 9 | every response latency 1..4 occurs (%0d/%0d/%0d/%0d) | check |
-| 10 | exactly one single-clock SResp per request | check |
-| 11 | SCmdAccept low while a request is outstanding | check |
-| 12 | reset clears accept, response and pending state | check |
+| 1 | idle in reset | check |
+| 2 | posted WR / BCST have no response (%0d) | check |
+| 3 | reset value 0 | check |
+| 4 | WRNP: DVA with no data | check |
+| 5 | WRNP / WR / BCST data, byte enables 0101 | check |
+| 6 | WRNP burst: one response per beat, SRespLast on the last | check |
+| 7 | INCR read burst | check |
+| 8 | WRAP 4 from 0x108 wraps at 0x110 | check |
+| 9 | WRAP 2 write from 0x204 | check |
+| 10 | STRM: one address, last write wins | check |
+| 11 | 16-beat bursts | check |
+| 12 | misaligned / out of range: ERR | check |
+| 13 | burst off the end: ERR on the beat outside | check |
+| 14 | length 0, XOR: ERR | check |
+| 15 | WRAP 3: ERR on every beat | check |
+| 16 | only the beat inside was written | check |
+| 17 | wrong address: ERR on that beat only | check |
+| 18 | MCmd changed in a burst: ERR | check |
+| 19 | MBurstLength changed: ERR | check |
+| 20 | MReqLast early / missing: ERR | check |
+| 21 | ERR beats wrote nothing; the next beat on 0x48 did | check |
+| 22 | RDEX then WR to the word; RDEX then RD: ERR, then unlocked | check |
+| 23 | RDEX then a write elsewhere / RDEX burst: ERR | check |
+| 24 | the write after RDEX to another word did not happen | check |
+| 25 | RDL + WRC: DVA, a second WRC: FAIL | check |
+| 26 | write to the reserved word clears the reservation | check |
+| 27 | write to another word keeps the reservation | check |
+| 28 | WRC elsewhere: FAIL and cleared | check |
+| 29 | RDL burst ERR; RDL + WRC DVA | check |
+| 30 | only the successful WRCs wrote | check |
+| 31 | queue full: SCmdAccept low, responses held | check |
+| 32 | held responses stable (%0d clocks) | check |
+| 33 | 16 responses in order under MRespAccept back-pressure | check |
+| 34 | golden: SCmdAccept wait states %0d | check |
+| 35 | reset | check |
+| 36 | after reset: no reservation, memory 0 | check |
 
 ## 3. UVM 測試平台內容
 
-UVM 測試需商用模擬器（VCS / Xcelium / Questa）執行；開源流程只做 elaboration（L1a）。
+UVM agent test（`ocp_func_test`：directed + constrained-random 流量，scoreboard 以 DUT 模型的參考模型逐筆比對，並比對 driver 與 monitor 的 transaction）在 Verilator 上以 `python3 tools/run_uvm_tests.py OCP-VIP` 執行；agent 由 `tools/gen_uvm_agents.py` 依 `tools/uvm_agents/` 的協定 spec 產生。
 
 | 項目 | 數量 | 名稱 |
 |---|---|---|
-| UVM tests | 4 | `ocp_base_test`, `ocp_random_test`, `ocp_regression_test`, `ocp_ral_test` |
-| Sequences | 12 | `ocp_base_sequence`, `ocp_write_seq`, `ocp_read_seq`, `ocp_wr_rd_same_addr_seq`, `ocp_backpressure_seq`, `ocp_addr_sweep_seq`, `ocp_data_corner_seq`, `ocp_error_inject_seq`, `ocp_reset_seq`, `ocp_random_sequence`, `ocp_regression_sequence`, `ocp_transaction` |
-| SVA（assert / cover property） | 19 / 2 | `a_ocp_l1_clk`, `a_ocp_l1_rst`, `a_ocp_l1_state`, `a_ocp_l1_valid`, `a_ocp_trans_idle`, `a_ocp_trans_write`, `a_ocp_trans_read`, `a_ocp_trans_wait_resp`, `a_ocp_trans_error_resp`, `a_ocp_l3_reset_idle`, `a_ocp_l3_no_stuck`, `a_ocp_l3_full_cycle` … |
-| Covergroups / coverpoints | 3 / 9 | |
+| UVM tests | 3 | `ocp_base_test`, `ocp_func_test`, `ocp_ral_test` |
+| Sequences | 3 | `ocp_base_sequence`, `ocp_directed_sequence`, `ocp_transaction` |
+| SVA（assert / cover property） | 7 / 5 | - |
+| Covergroups / coverpoints | 1 / 6 | |
 
 ## 4. 充分度判定與缺口
 
-判定：**✅ Sufficient**（12 個 check，mutation score 100%）。
+判定：**✅ Sufficient**（36 個 check，mutation score 100%）。
 
 無已知缺口。
 

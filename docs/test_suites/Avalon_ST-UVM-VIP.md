@@ -8,64 +8,53 @@
 |---|---|
 | 類別 | Interconnect |
 | 類型 | UVM VIP |
-| 功能測試 | 2 個檔案，31 個 check，全部通過 |
-| Mutation | 17/17 個 mutant 被偵測（100%） |
-| 判定 | **🟡 Partial**（covergroup 只有 3 個 bins（需 ≥ 10）） |
+| 功能測試 | 1 個檔案，27 個 check，全部通過 |
+| Mutation | 25/25 個 mutant 被偵測（100%） |
+| 判定 | **✅ Sufficient**（27 個 check，mutation score 100%） |
 
 ## 2. 可執行的功能測試
 
 執行：`python3 tools/run_func_tests.py Avalon_ST-UVM-VIP`（Icarus Verilog 或 Verilator 5.054）。
 
-### `tb/func_avalon_st_tb.sv`
+### `tb/smoke_func_tb.sv`
 
-結果：**PASS**（iverilog，12 checks）
+結果：**PASS**（iverilog，27 checks）
 
 模型合約與範圍（摘自測試檔頭）：
 
 ```text
-func_avalon_st_tb.sv -- Avalon-ST streaming functional test for the
-pass-through model (avalon_st_model, flattened by smoke/flatten.py);
-complements smoke_func_tb.sv (one 4-beat packet).
-Run: python3 tools/run_func_tests.py Avalon_ST-UVM-VIP
-
-Model contract (from tb/top_tb.sv): sink ready (asi_ready) rises one
-clock after reset; every accepted beat (asi_valid && asi_ready) appears
-on the source one clock later with its startofpacket / endofpacket.
-Checked with 200 random packets (1..16 beats) and random valid gaps,
-and reset in the middle of a packet. Downstream back-pressure: the source
-holds a beat while aso_ready is low, a one-beat skid buffer absorbs the
-beat in flight, and asi_ready drops while it is full.
-
+Functional smoke testbench (Avalon-ST DUT model)
 ```
 
 | # | Check | 類型 |
 |---|---|---|
-| 1 | reset: sink not ready, source idle, SOP / EOP / data 0 | check |
-| 2 | asi_ready still low right after reset release | check |
-| 3 | asi_ready one clock after reset release | check |
-| 4 | 200 random packets: every beat, SOP and EOP passed through in order | check |
-| 5 | one clock latency, no beat while the sink is idle | check |
-| 6 | source valid low after the last beat | check |
-| 7 | single-beat packet: SOP and EOP together | check |
-| 8 | reset clears the source and sink ready | check |
-| 9 | beats held while aso_ready is low (no data lost) | check |
-| 10 | asi_ready drops while the skid buffer is full | check |
-| 11 | pipeline drained and sink ready again after back-pressure | check |
-| 12 | random back-pressure with input gaps: %0d of %0d beats in order, none extra | check |
-
-### `tb/smoke_func_tb.sv`
-
-結果：**PASS**（iverilog，19 checks）
-
-| # | Check | 類型 |
-|---|---|---|
-| 1 | source valid reset low | check |
-| 2 | sink ready asserted after reset | check |
-| 3 | source valid during packet | check |
-| 4 | packet data integrity | check |
-| 5 | SOP only on first beat | check |
-| 6 | EOP only on last beat | check |
-| 7 | source idle after packet | check |
+| 1 | idle in reset | check |
+| 2 | ready after reset | check |
+| 3 | the beat sent without a ready clock was not taken | check |
+| 4 | one-beat packet: SOP + EOP, empty 2 | check |
+| 5 | 5-beat packet on channel 1 | check |
+| 6 | error of beat 2 and empty 3 on the endofpacket beat only | check |
+| 7 | endofpacket closed the packet: later beats without startofpacket are dropped | check |
+| 8 | channel 2 (maxChannel), error[1] on beat 0 | check |
+| 9 | 16 beats pass whole | check |
+| 10 | 20 beats: the first 16 are output | check |
+| 11 | truncated: error[1], the dropped beat's error[0], empty 0 | check |
+| 12 | 17 beats: truncated | check |
+| 13 | channel 3 above maxChannel: dropped | check |
+| 14 | beats without startofpacket dropped, the next packet passes | check |
+| 15 | startofpacket inside a packet: the open packet is aborted, its error not carried | check |
+| 16 | one-beat packet on channel 3 dropped | check |
+| 17 | asi_ready was high in the endofpacket clock: one more beat allowed | check |
+| 18 | asi_ready low the clock after endofpacket | check |
+| 19 | the beat in the ready allowance was not lost | check |
+| 20 | the source honoured readyLatency 1 (only the deliberate beat after reset broke it) | check |
+| 21 | first beat presented and held | check |
+| 22 | second beat held | check |
+| 23 | output held stable until aso_ready | check |
+| 24 | four packets in order | check |
+| 25 | ready low %0d, output idle %0d, beats in %0d | check |
+| 26 | reset: no output, not ready | check |
+| 27 | reset closed the open packet: beats without SOP dropped | check |
 
 ## 3. UVM 測試平台內容
 
@@ -75,12 +64,12 @@ UVM agent test（`avalon_st_func_test`：directed + constrained-random 流量，
 |---|---|---|
 | UVM tests | 2 | `avalon_st_base_test`, `avalon_st_func_test` |
 | Sequences | 3 | `avalon_st_base_sequence`, `avalon_st_directed_sequence`, `avalon_st_transaction` |
-| SVA（assert / cover property） | 3 / 2 | - |
-| Covergroups / coverpoints | 1 / 1 | |
+| SVA（assert / cover property） | 10 / 4 | - |
+| Covergroups / coverpoints | 1 / 6 | |
 
 ## 4. 充分度判定與缺口
 
-判定：**🟡 Partial**（covergroup 只有 3 個 bins（需 ≥ 10））。
+判定：**✅ Sufficient**（27 個 check，mutation score 100%）。
 
 無已知缺口。
 

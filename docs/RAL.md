@@ -109,6 +109,12 @@ UVM_PASS AXI-VIP/amba_ral_test [checks=1074]
 
 ## 6. OCP-VIP 與 TileLink-VIP（2026-10-25）
 
+> 2026-11-30：OCP-VIP 改成產生式 agent（`tools/uvm_agents/ocp.py`，burst、RDEX / RDL / WRC、SCmdAccept /
+> MRespAccept），RAL 改用產生器的 `ral=`（見第 7 節）：16 個 RW 暫存器做 reset、bit-bash 與
+> write / mirror / read。原本的 `MEM` walk 與 `ERR_PROBE` 不再在 RAL test 裡；memory 與 ERR
+> 回應（位址超出 0x3FC、burst 形狀錯誤）改由 `ocp_func_test` 的 scoreboard 預測每一筆。下表與結果是
+> 2026-10-25 手寫版本的紀錄，OCP 欄已更新為現況。
+
 做法與 AMBA 相同：register model 依 `tb/top_tb.sv` 的 DUT 模型建立，adapter 把一次暫存器存取轉成
 一筆 agent transaction，env 以 explicit predictor（`set_auto_predict(0)`）接 monitor 的 `ap`
 維護 mirror。兩個 monitor 都在 response 完成的那個 clock edge 送出 item，不需要像 APB 另加
@@ -116,16 +122,16 @@ UVM_PASS AXI-VIP/amba_ral_test [checks=1074]
 
 | 元件 | OCP-VIP | TileLink-VIP |
 |---|---|---|
-| Register model | `env/ocp_reg_model.svh`（`ocp_reg_block`，include 在 `env_pkg`） | `env/tilelink_reg_model.svh`（`tilelink_reg_block`） |
-| Adapter | `ocp/ocp_reg_adapter.svh`：WR / RD `ocp_transaction`；`SResp=DVA` → `UVM_IS_OK`，其他 → `UVM_NOT_OK` | `tilelink/tilelink_reg_adapter.svh`：write → PutFullData、read → Get，`a_size=2`；D opcode 與 request 相符（AccessAck / AccessAckData）才是 `UVM_IS_OK` |
+| Register model | `env/ocp_env.sv`（產生器的 `ocp_reg_block`，2026-11-30 起） | `env/tilelink_reg_model.svh`（`tilelink_reg_block`） |
+| Adapter | `ocp_env.sv` 的 `ocp_reg_adapter`：write → 單拍 WRNP、read → 單拍 RD；`SResp=DVA` → `UVM_IS_OK`，其他 → `UVM_NOT_OK` | `tilelink/tilelink_reg_adapter.svh`：write → PutFullData、read → Get，`a_size=2`；D opcode 與 request 相符（AccessAck / AccessAckData）才是 `UVM_IS_OK` |
 | Predictor | `ocp_env`：`uvm_reg_predictor #(ocp_transaction)` | `tilelink_env`：`uvm_reg_predictor #(tilelink_transaction)` |
-| RAL test | `tests/ocp_tests.sv`：`ocp_ral_test` | `tests/tilelink_tests.sv`：`tilelink_ral_test` |
+| RAL test | `tests/ocp_tests.sv`：`ocp_ral_test`（產生器的 RAL test） | `tests/tilelink_tests.sv`：`tilelink_ral_test` |
 
 Address map（皆為 32-bit、4 bytes、reset 0、單一 RW 欄位）：
 
 | VIP | Map | 內容 |
 |---|---|---|
-| OCP-VIP | `ocp_map` | `REG0..REG15` @ 0x000–0x03C、`MEM` 944×32 @ 0x040–0xEFC、`ERR_PROBE` @ 0xF00（`maddr[11:8]==0xF`，SResp=ERR，`NO_REG_TESTS`） |
+| OCP-VIP | `map` | `REG0..REG15` @ 0x000–0x03C（DUT 模型 1 KB memory 的前 16 word） |
 | TileLink-VIP | `tl_map` | `REG0..REG15` @ 0x000–0x03C、`MEM` 1008×32 @ 0x040–0xFFC |
 
 兩個 DUT 都用 associative memory 存所有位址（未寫過讀 0），所以 model 的 reset 值為 0。
