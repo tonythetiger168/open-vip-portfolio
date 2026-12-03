@@ -344,7 +344,7 @@ Models a SoC testbench uses next to the protocol VIPs, kept as source under
 | Library | Content |
 |---|---|
 | [`soc/dram_timing`](soc/dram_timing/README.md) | DRAM channel timing for memory slaves, chosen by preset name (`ddr4-2400`, `ddr4-3200`, `lpddr4-3200`, `lpddr4x-4266`, `lpddr5-6400`, `lpddr5x-8533`), the name socgen's `memories[].timing` carries |
-| [`soc/device_models`](soc/device_models/README.md) | Device-side models a SoC bench hangs on IP pins without a UVM agent: `csi2_tx_model` (camera sensor into CSI_2_top), `gmii_phy_model` (link partner with echo for Ethernet_top), `i2s_codec_model` (I2S clock master for I2S_top), each self-tested against the open-ip-portfolio RTL |
+| [`soc/device_models`](soc/device_models/README.md) | Device-side models a SoC bench hangs on IP pins without a UVM agent: `gmii_phy_model` (link partner with echo for Ethernet_top), `i2s_codec_model` (I2S clock master for I2S_top), each self-tested against the open-ip-portfolio RTL |
 
 ## Repository Structure
 

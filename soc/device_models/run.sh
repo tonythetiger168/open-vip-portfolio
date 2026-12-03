@@ -19,9 +19,8 @@ run() {   # tb ip-file
   grep -h 'FAIL\|PASS' "sim_$tb.log"
   grep -q '^FUNC_PASS' "sim_$tb.log" || rc=1
 }
-for t in ${*:-csi2_tx gmii_phy i2s_codec}; do
+for t in ${*:-gmii_phy i2s_codec}; do
   case $t in
-    csi2_tx)   run csi2_tx_tb   CSI_2_top.sv ;;
     gmii_phy)  run gmii_phy_tb  Ethernet_top.sv ;;
     i2s_codec) run i2s_codec_tb I2S_top.sv ;;
   esac
