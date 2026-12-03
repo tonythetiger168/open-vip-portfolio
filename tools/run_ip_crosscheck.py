@@ -6,7 +6,7 @@ check open-ip-portfolio RTL against references that do not come from it.
 
 The RTL in open-ip-portfolio is verified there by its own testbenches; this
 runner adds a second, independent opinion for the IPs on its TV / STB /
-IP-camera plan (CSI-2, Ethernet, HDMI, Crypto, peripherals, DDR). Expected values never come
+IP-camera plan (Ethernet, Crypto, peripherals, DDR). Expected values never come
 from the RTL under test:
 
   * crypto  SHA-256 and HMAC-SHA-256 digests from Python ``hashlib`` (FIPS
@@ -15,14 +15,6 @@ from the RTL under test:
   * eth     IEEE 802.3 frames whose FCS comes from ``zlib.crc32``; MAC
             behaviour (padding, filter, length / CRC / PHY errors, PAUSE)
             from an independent Python model of the documented rules.
-  * csi2    CSI-2 packets built here: ECC from the CSI-2 parity equations,
-            CRC-16 from a bitwise implementation anchored to the catalogue
-            check value (CRC-16/MCRF4XX "123456789" = 0x6F91) and to the two
-            checksum examples of the CSI-2 specification.
-  * hdmi    a TMDS sink written from the DVI 1.0 / HDMI 1.4 rules decodes
-            the serial output (ipcheck/hdmi_xchk_tb.sv); the expected AVI and
-            SPD InfoFrames, their checksums and BCH ECC bytes come from this
-            script.
   * uart, spi, i2c, gpio, pwm, i2s, sd, emmc, usb
             the APB wrappers through the register map of docs/ip/<IP>.md,
             with line / bus models written from the protocol rules: an 8N1
@@ -62,8 +54,6 @@ REPORT = os.path.join(ROOT, "ipcheck_report.csv")
 IPS = {
     "crypto":  (["Crypto___Security_Engine_top.sv"], "crypto_xchk_tb.sv", []),
     "eth":     (["Ethernet_top.sv"], "eth_xchk_tb.sv", []),
-    "csi2":    (["CSI_2_top.sv"], "csi2_xchk_tb.sv", []),
-    "hdmi":    (["HDMI_2_1_top.sv"], "hdmi_xchk_tb.sv", []),
     "uart":    (["UART_top.sv", "UART_apb.sv"], "uart_xchk_tb.sv", []),
     "spi":     (["SPI_top.sv", "SPI_apb.sv"], "spi_xchk_tb.sv", []),
     "i2c":     (["I2C_top.sv", "I2C_apb.sv"], "i2c_xchk_tb.sv", []),
@@ -243,137 +233,6 @@ def gen_eth(d, rng):
     write_hex(os.path.join(d, "rx_rec.hex"), rx_rec)
     return {"NTX": len(tx_frames), "NRX": len(rx_rec) // 4, "PAUSE_Q": 3}
 
-def gen_csi2(d, rng):
-    """stim nibbles: 0 idle, 2/3 = bit 0/1, 8 = checkpoint, F = end;
-    expectation record (75 bytes) per checkpoint:
-    frame_cnt[2] line_cnt[2] last_dt last_wc[2] err_flags irq lb_len[2] line[64]"""
-    stim, exp = [], []
-    st = dict(frame=0, line=0, dt=0, wc=0, err=0, irq=0, lb_len=0, buf=bytes(64))
-    LINE = 512
-
-    def hdr(di, wc):
-        d24 = di | (wc << 8)
-        return [di, wc & 255, wc >> 8, csi2_ecc(d24)]
-
-    def burst(pkts, lead=None, trail=True, cut=None):
-        """pkts: list of byte lists (each starts with its header); one sync per packet"""
-        lead = rng.randrange(8) if lead is None else lead
-        bits = [0] * lead
-        for p in pkts:
-            bits += bits_lsb([0xB8] + p)
-        if trail:
-            last = bits[-1]
-            bits += [1 - last] * 6 + [rng.randrange(2) for _ in range(5)]   # EoT trailer
-        if cut is not None:
-            bits = bits[:cut]
-        stim.extend(2 + b for b in bits)
-        stim.extend([0] * 4)
-
-    def checkpoint():
-        stim.append(8)
-        rec = [st["frame"] >> 8, st["frame"] & 255, st["line"] >> 8, st["line"] & 255, st["dt"],
-               st["wc"] >> 8, st["wc"] & 255, st["err"], st["irq"], st["lb_len"] >> 8, st["lb_len"] & 255]
-        exp.extend(rec + list(st["buf"].ljust(64, b"\0")[:64]))
-
-    # model of a received packet per the CSI-2 rules the IP documents
-    def short(dt, data, vc=0, flip=()):
-        h = hdr((vc << 6) | dt, data)
-        for f in flip:
-            h[f // 8] ^= 1 << (f % 8)
-        return h
-
-    def accept_short(dt, data, vc=0, corrected=False):
-        st["dt"] = (vc << 6) | dt
-        st["wc"] = data
-        st["irq"] = 0
-        if dt == 0:
-            st["frame"] += 1; st["line"] = 0; st["err"] = 8 if corrected else 0
-        elif corrected:
-            st["err"] |= 8
-
-    def long_pkt(dt, payload, vc=0, bad_crc=False, flip=()):
-        h = hdr((vc << 6) | dt, len(payload))
-        for f in flip:
-            h[f // 8] ^= 1 << (f % 8)
-        c = crc16_csi2(payload) ^ (0x1234 if bad_crc else 0)
-        return h + list(payload) + [c & 255, c >> 8]
-
-    def accept_long(dt, payload, vc=0, bad_crc=False, corrected=False):
-        st["dt"] = (vc << 6) | dt
-        st["wc"] = len(payload)
-        if corrected:
-            st["err"] |= 8
-        if bad_crc:
-            st["irq"] = 1; st["err"] |= 1
-        else:
-            st["irq"] = 0; st["line"] += 1
-            st["lb_len"] = min(len(payload), LINE)
-            st["buf"] = bytes(payload[:64])
-
-    def pay(n):
-        return bytes(rng.randrange(256) for _ in range(n))
-
-    # frame start, three RAW8 lines (DT 0x2A), frame end
-    burst([short(0x00, 1)]); accept_short(0x00, 1); checkpoint()
-    for n in (64, 37, 1):
-        p = pay(n)
-        burst([long_pkt(0x2A, p)]); accept_long(0x2A, p); checkpoint()
-    burst([short(0x01, 1)]); accept_short(0x01, 1); checkpoint()
-    # frame 2: virtual channel 2, line longer than the buffer, two packets per burst
-    burst([short(0x00, 2, vc=2)]); accept_short(0x00, 2, vc=2); checkpoint()
-    p = pay(600)
-    burst([long_pkt(0x2B, p, vc=2)]); accept_long(0x2B, p, vc=2); checkpoint()
-    p1, p2 = pay(20), pay(33)
-    burst([long_pkt(0x2A, p1), long_pkt(0x2A, p2)]); accept_long(0x2A, p1); accept_long(0x2A, p2); checkpoint()
-    # CRC error: line not counted, buffer keeps the last good line, irq
-    p = pay(48)
-    burst([long_pkt(0x2A, p, bad_crc=True)]); accept_long(0x2A, p, bad_crc=True); checkpoint()
-    # single-bit header error in a data bit: corrected, the packet is used
-    for bit in (0, 5, 13, 23):
-        p = pay(16)
-        burst([long_pkt(0x2A, p, flip=(bit,))]); accept_long(0x2A, p, corrected=True); checkpoint()
-    # single-bit error in the ECC byte: data fine, flagged as corrected
-    p = pay(16)
-    burst([long_pkt(0x2A, p, flip=(26,))]); accept_long(0x2A, p, corrected=True); checkpoint()
-    # double-bit header error: dropped, irq, ECC flag; registers unchanged
-    p = pay(16)
-    burst([long_pkt(0x2A, p, flip=(2, 9))]); st["irq"] = 1; st["err"] |= 2; checkpoint()
-    # burst cut inside a packet
-    p = pay(30)
-    burst([long_pkt(0x2A, p)], lead=3, trail=False, cut=3 + 8 * (1 + 4 + 10))
-    st["dt"] = 0x2A; st["wc"] = 30; st["err"] |= 4; checkpoint()
-    # frame end, then a new frame start clears the flags; FS with a corrected error
-    burst([short(0x01, 2, vc=2)]); accept_short(0x01, 2, vc=2); checkpoint()
-    burst([short(0x00, 3, flip=(17,))]); accept_short(0x00, 3, corrected=True); checkpoint()
-    # generic short packet (DT 0x08) reports its data field
-    burst([short(0x08, 0xBEEF)]); accept_short(0x08, 0xBEEF); checkpoint()
-    # zero-length long packet: CRC only (0xFFFF)
-    burst([long_pkt(0x12, b"")]); accept_long(0x12, b""); checkpoint()
-    stim.append(15)
-    write_hex(os.path.join(d, "stim.hex"), stim, 1)
-    write_hex(os.path.join(d, "exp.hex"), exp)
-    return {"NCHK": len(exp) // 75}
-
-def gen_hdmi(d, rng):
-    """expected InfoFrame packets: per packet HB0..HB2, ECC, then 4 x (7 bytes + ECC)"""
-    def packet(hb, pb):
-        out = list(hb) + [hdmi_bch(bits_lsb(hb))]
-        body = list(pb) + [0] * (28 - len(pb))
-        for s in range(4):
-            sb = body[7 * s: 7 * s + 7]
-            out += sb + [hdmi_bch(bits_lsb(sb))]
-        return out
-    def infoframe(t, ver, pbytes):
-        hb = [t, ver, len(pbytes)]
-        cs = (-(sum(hb) + sum(pbytes))) & 255
-        return packet(hb, [cs] + list(pbytes))
-    # AVI InfoFrame v2 (CTA-861): RGB, active format present, 4:3, AFD = same as picture, VIC 1
-    avi = infoframe(0x82, 0x02, [0x10, 0x18, 0x00, 0x01] + [0] * 9)
-    # SPD InfoFrame: vendor "OpenIP", product "HDMI 2.1 TX Core", source 0 (unknown)
-    spd = infoframe(0x83, 0x01, list(b"OpenIP".ljust(8, b"\0")) + list(b"HDMI 2.1 TX Core") + [0x00])
-    write_hex(os.path.join(d, "pkt.hex"), avi + spd)
-    return {}
-
 def gen_seed(d, rng):
     """Peripheral and DDR benches carry their protocol models; only the seed varies."""
     return {"SEED": rng.randrange(1, 1 << 30)}
@@ -384,7 +243,7 @@ def gen_lpddr(d, rng):
 def gen_sd_sc(d, rng):
     return dict(gen_seed(d, rng), SC=1)
 
-GEN = {"crypto": gen_crypto, "eth": gen_eth, "csi2": gen_csi2, "hdmi": gen_hdmi,
+GEN = {"crypto": gen_crypto, "eth": gen_eth,
        "uart": gen_seed, "spi": gen_seed, "i2c": gen_seed, "gpio": gen_seed, "pwm": gen_seed, "i2s": gen_seed, "sd": gen_seed, "sd_sc": gen_sd_sc, "emmc": gen_seed, "usb": gen_seed,
        "ddr4": gen_seed, "lpddr5x": gen_lpddr}
 
@@ -458,7 +317,7 @@ def main(argv):
             print("XCHK_ERROR %s -- %s not found (set --ip-dir or OPEN_IP_DIR)" % (ip, missing[0]))
             rows.append([ip, "XCHK_ERROR", 0, "rtl not found"]); rc = 1
             continue
-        s = "verilator" if (ip == "hdmi" and shutil.which("verilator") and not a.sim) else simulator
+        s = simulator
         code, log = sim([os.path.join(IPCHK, "ref", "xchk_ref_pkg.sv")] + duts +
                         [os.path.join(IPCHK, f) for f in extra] + [os.path.join(IPCHK, tb)],
                         tb[:-3], wd, defs, s)

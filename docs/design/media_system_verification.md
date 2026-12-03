@@ -54,7 +54,7 @@
 
 | 需求 | 狀態 | VIP／測試 | 獨立性與備註 |
 |---|---|---|---|
-| CSI lane／VC／DT | 有 | CSI2_Sensor-UVM-VIP（任意 VC；RAW8、RAW10、YUV422、RGB888）；CSI_2-VIP、D_PHY-VIP、C_PHY-VIP | CSI2_Sensor 搭配 open-ip-portfolio `CSI_2_top` 做過 device model 測試（`soc/device_models/run.sh`，11 checks） |
+| CSI lane／VC／DT | 有 | CSI2_Sensor-UVM-VIP（任意 VC；RAW8、RAW10、YUV422、RGB888）；CSI_2-VIP、D_PHY-VIP、C_PHY-VIP | CSI2_Sensor 為付費商用 VIP，不在本 repo |
 | ECC／CRC 錯誤 | 有 | CSI2_Sensor-UVM-VIP：header 每個位置的單 bit 錯（修正）、2 bit 錯（丟棄）、ECC byte 錯、payload／CRC-16 錯 | ECC 與 CRC 的獨立參考向量尚未加入（見 #34 的同類問題） |
 | RAW packing | 部分 | CSI2_Sensor-UVM-VIP RAW8／RAW10 | RAW12／RAW14 沒有 |
 | sensor 不可回壓時的 overflow 策略 | 無 | — | 需要 receiver RTL 的 buffer 行為；VIP 端可加「接收端不讀時繼續送」的情境 |
