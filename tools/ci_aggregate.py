@@ -13,8 +13,7 @@ tools/run_func_tests.py. Every zip is mentioned.
 UVM: every suite test in tools/run_uvm_tests.py is UVM_PASS.
 Coverage: every zip has covered_tests > 0, matching tools/coverage.py.
 """
-import csv, glob, os, sys
-from collections import defaultdict
+import csv, glob, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -100,24 +99,36 @@ def main(argv):
     if func_seen != set(zips):
         bad("func log names != zip set (missing %s)" % sorted(set(zips) - func_seen)[:20])
 
-    uvm_lines = []
-    for path in glob.glob(os.path.join(base, "l1-uvm-*", "uvm", "uvm.log")):
-        uvm_lines.extend(read(path).splitlines())
-    got = defaultdict(dict)
-    for line in uvm_lines:
-        parts = line.split()
-        if len(parts) < 2 or not parts[0].startswith("UVM_"):
+    # Several suites are discovered only from extracted archives. Comparing
+    # against a bare checkout silently omits their expected tests.
+    extracted = {name for name in zips if os.path.isdir(os.path.join(run_uvm_tests.VIPS, name))}
+    if extracted != set(zips):
+        bad("UVM catalog not fully extracted (missing %s)" % sorted(set(zips) - extracted))
+    expected_shards = sorted(run_uvm_tests.SUITES)
+    for shard in range(3):
+        expected = {(vip, test)
+                    for vip in ci_shard.shard(expected_shards, shard, 3)
+                    for test in run_uvm_tests.SUITES[vip]["tests"]}
+        path = os.path.join(base, "l1-uvm-%d" % shard, "uvm", "uvm.log")
+        if not os.path.isfile(path):
+            bad("missing UVM shard report %d" % shard)
             continue
-        status = parts[0][4:]
-        vip, _, test = parts[1].partition("/")
-        got[vip][test] = status
-        if status != "PASS":
-            bad(line[:300])
-    for vip, suite in sorted(run_uvm_tests.SUITES.items()):
-        have = got.get(vip, {})
-        for test in suite["tests"]:
-            if have.get(test) != "PASS":
-                bad("uvm %s/%s status=%s" % (vip, test, have.get(test)))
+        seen = set()
+        for line in read(path).splitlines():
+            if not line.startswith("UVM_"):
+                continue
+            m = re.fullmatch(r"UVM_PASS ([^/\s]+)/([^/\s]+) \[checks=([1-9][0-9]*)\]", line)
+            if not m:
+                bad("invalid UVM verdict in shard %d: %s" % (shard, line[:200]))
+                continue
+            key = (m[1], m[2])
+            if key in seen:
+                bad("duplicate UVM verdict in shard %d: %s/%s" % (shard, *key))
+            seen.add(key)
+        missing = sorted(expected - seen)
+        extra = sorted(seen - expected)
+        if missing or extra:
+            bad("UVM shard %d missing=%s extra=%s" % (shard, missing, extra))
 
     cov_rows = []
     seen = []
