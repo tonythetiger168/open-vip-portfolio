@@ -18,8 +18,6 @@ out unless ``OIP_DIR`` names an open-ip-portfolio checkout; then they are
 elaborated too, with ``$OIP_DIR/rtl`` as a library directory (``-y``).
 """
 import sys, os, glob
-from pyslang import driver
-from pyslang.pyslang import DiagnosticEngine, DiagnosticSeverity
 _repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UVM = os.environ.get('UVM_CORE', os.path.join(_repo_root, 'uvm-core', 'src'))
 OIP = os.environ.get('OIP_DIR', '')
@@ -38,6 +36,10 @@ def ordered(root):
         return (4,f)
     return [os.path.join(UVM,'uvm_pkg.sv')] + sorted(allsv,key=key), allsv
 def run(root):
+    # Source ordering is also used by CI report discovery without a simulator.
+    from pyslang import driver
+    from pyslang.pyslang import DiagnosticEngine, DiagnosticSeverity
+
     files, allsv = ordered(root)
     incdirs = sorted({os.path.dirname(f) for f in allsv} | {UVM, UVM+'/macros'})
     lib = f" -y {os.path.join(OIP, 'rtl')} --libext .sv" if OIP else ''

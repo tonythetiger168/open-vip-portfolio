@@ -289,6 +289,9 @@ jobs:
       - name: 取出 portfolio 原始碼
         uses: actions/checkout@v4
 
+      - name: 解壓 VIP 以重建完整 UVM 測試清單
+        run: bash tools/extract_vips.sh "$VIPS_DIR"
+
       - name: 下載各 shard 報告
         uses: actions/download-artifact@v4
         with:
@@ -301,9 +304,12 @@ jobs:
           UVM_RESULT: ${{ needs.uvm.result }}
           COV_RESULT: ${{ needs.coverage.result }}
         run: |
-          set -uo pipefail
+          set -euo pipefail
+          rm -f coverage_report.csv docs/COVERAGE.md
           python3 tools/ci_aggregate.py reports-in
           python3 tools/gen_coverage_doc.py
+          test -s coverage_report.csv
+          test -s docs/COVERAGE.md
           test "$FAST_RESULT" = success
           test "$UVM_RESULT" = success
           test "$COV_RESULT" = success
@@ -319,10 +325,10 @@ jobs:
           true
 
       - name: 上傳彙總報告
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: l1-aggregate
+          if-no-files-found: error
           path: |
             coverage_report.csv
             docs/COVERAGE.md
