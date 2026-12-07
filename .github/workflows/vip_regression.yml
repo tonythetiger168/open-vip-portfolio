@@ -328,6 +328,15 @@ jobs:
             docs/COVERAGE.md
           retention-days: 30
 
+  vip-agent:
+    name: Open VIP agent 離線單元測試
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取出 portfolio 原始碼
+        uses: actions/checkout@v4
+      - name: 執行 tools/vipagent 單元測試（不呼叫 Claude API、不需 EDA 工具）
+        run: python3 -m unittest discover -s tools/vipagent/tests -t tools -v
+
 # =============================================================================
 # Job 2 範例（註解）：L2/L3 商用模擬器 coverage-driven 回歸
 #

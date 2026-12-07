@@ -356,7 +356,8 @@ open-vip-portfolio/
 |-- smoke_report.csv               # full open-toolchain L1b smoke results
 |-- vips/                          # 117 individual VIP zip files
 |-- .github/workflows/             # CI validation
-|-- docs/                          # CONTRIBUTING and guides
+|-- docs/                          # CONTRIBUTING and guides (VIP_AGENT.md: AI assistant)
+|-- tools/vip_agent.py             # Open VIP agent (Claude API); tools in tools/vipagent/
 ```
 
 ---
@@ -376,6 +377,15 @@ unzip vips/UART-VIP.zip -d ./my_project/
 ```bash
 bash smoke/run_smoke.sh UART-VIP   # or: python3 smoke/smoke_run.py --smoke-all
 ```
+
+### 3. Ask the Open VIP agent (AI assistant)
+
+```bash
+pip install -r tools/vipagent/requirements.txt && ant auth login   # or set ANTHROPIC_API_KEY
+python3 tools/vip_agent.py ask "Which VIP fits an I2C controller, and how do I hook it up?"
+```
+
+It searches the catalog, reads the VIP sources, writes integration code to `build/vip_agent/` and runs the checks below. In Claude Code, the `open-vip` skill does the same without an API key. See [docs/VIP_AGENT.md](docs/VIP_AGENT.md).
 
 ---
 
