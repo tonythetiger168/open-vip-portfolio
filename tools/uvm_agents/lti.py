@@ -507,7 +507,7 @@ endfunction
     drv_members="""lti_transaction pend [int];       // requests waiting for LR, by ID
 bit outst [256];                  // ID open: requested, not completed
 bit resv [256];                   // ID with a second (bad) LC still queued
-time freed_at [256];
+time freed_at [256] = '{default: 0};  // time is 4-state: X (never equal to $time) unless set
 int lcq_id[$];                    // LC queue: ID (-1: pick an unused one), due clock, bad on purpose
 longint lcq_due[$];
 bit lcq_bad[$];
